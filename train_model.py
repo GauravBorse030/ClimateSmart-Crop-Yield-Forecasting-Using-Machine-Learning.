@@ -102,6 +102,8 @@ class CropYieldPredictor:
         print(f"💾 Model saved to {model_path}")
         print(f"💾 Preprocessor saved to {preprocessor_path}")
 
+    
+
 # Run the training
 if __name__ == "__main__":
     predictor = CropYieldPredictor()
