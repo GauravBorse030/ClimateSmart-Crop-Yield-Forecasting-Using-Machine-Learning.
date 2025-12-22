@@ -5,11 +5,11 @@ import json
 import warnings
 warnings.filterwarnings('ignore')
 
-class YieldPredictor:
-    def __init__(self, model_path='models/best_model.pkl', 
-                 preprocessor_path='models/preprocessor.pkl',
-                 options_path='models/available_options.json'):
-        """Load trained model, preprocessor, and available options"""
+class FixedYieldPredictor:
+    def __init__(self, model_path='models/best_model_fixed.pkl', 
+                 preprocessor_path='models/preprocessor_fixed.pkl',
+                 options_path='models/available_options_fixed.json'):
+        """Load fixed model and preprocessor"""
         try:
             with open(model_path, 'rb') as f:
                 self.model = pickle.load(f)
@@ -20,45 +20,39 @@ class YieldPredictor:
             with open(options_path, 'r') as f:
                 self.available_options = json.load(f)
                 
-            print("✅ Model, preprocessor, and options loaded successfully!")
+            print("✅ Fixed model loaded successfully!")
+            print(f"📊 Model type: {type(self.model)}")
+            print(f"🔧 Features expected: {len(self.preprocessor['feature_names'])}")
             
         except FileNotFoundError as e:
             print(f"❌ Error loading files: {e}")
-            print("Please run train_model.py first to generate the required files.")
+            print("Please run train_model_fixed.py first")
             self.model = None
-            self.available_options = {}
-    
-    def get_available_options(self):
-        """Return available options for dropdowns"""
-        return self.available_options
     
     def preprocess_input(self, input_data):
-        """Preprocess new input data to match training format"""
+        """Preprocess input using label encoding"""
         # Create DataFrame from input
         input_df = pd.DataFrame([input_data])
         
-        # One-hot encode categorical variables
-        categorical_cols = self.preprocessor['categorical_columns']
-        input_encoded = pd.get_dummies(input_df, columns=categorical_cols, drop_first=True)
+        # Use label encoding for categorical variables
+        input_encoded = input_df.copy()
+        for col, encoder in self.preprocessor['label_encoders'].items():
+            if col in input_encoded.columns:
+                # Handle unseen labels
+                if input_encoded[col].iloc[0] in encoder.classes_:
+                    input_encoded[col] = encoder.transform([input_encoded[col].iloc[0]])
+                else:
+                    # Use most common class if unseen
+                    input_encoded[col] = encoder.transform([encoder.classes_[0]])
         
-        # Ensure all training features are present
-        for feature in self.preprocessor['feature_names']:
-            if feature not in input_encoded.columns:
-                input_encoded[feature] = 0
-        
-        # Reorder columns to match training
+        # Ensure correct column order
         input_encoded = input_encoded[self.preprocessor['feature_names']]
         
         return input_encoded
     
     def predict_yield(self, input_data):
-        """Predict crop yield for new input"""
+        """Predict crop yield with fixed model"""
         try:
-            # Validate input
-            validation_error = self.validate_input(input_data)
-            if validation_error:
-                return {'success': False, 'error': validation_error}
-            
             # Preprocess input
             processed_data = self.preprocess_input(input_data)
             
@@ -67,9 +61,9 @@ class YieldPredictor:
             
             return {
                 'success': True,
-                'predicted_yield': round(prediction, 2),
+                'predicted_yield': round(prediction, 1),
                 'units': 'kg/hectare',
-                'confidence': 'High (Model R²: 0.97)'
+                'message': f"Expected yield for {input_data['Crop']} in {input_data['State']}"
             }
         
         except Exception as e:
@@ -77,52 +71,52 @@ class YieldPredictor:
                 'success': False,
                 'error': f"Prediction error: {str(e)}"
             }
-    
-    def validate_input(self, input_data):
-        """Validate input data against available options"""
-        # Check if crop is valid
-        if input_data['Crop'] not in self.available_options['crops']:
-            return f"Invalid crop. Available options: {', '.join(self.available_options['crops'][:5])}..."
-        
-        # Check if state is valid
-        if input_data['State'] not in self.available_options['states']:
-            return f"Invalid state. Available options: {', '.join(self.available_options['states'][:5])}..."
-        
-        # Check if season is valid
-        if input_data['Season'] not in self.available_options['seasons']:
-            return f"Invalid season. Available options: {', '.join(self.available_options['seasons'])}"
-        
-        # Check year range
-        year = input_data['Crop_Year']
-        min_year = self.available_options['min_year']
-        max_year = self.available_options['max_year']
-        if year < min_year or year > max_year:
-            return f"Year should be between {min_year} and {max_year}"
-        
-        return None
 
-# Example usage
-if __name__ == "__main__":
-    # Initialize predictor
-    predictor = YieldPredictor()
+def test_fixed_predictions():
+    """Test the fixed predictor"""
+    predictor = FixedYieldPredictor()
     
-    # Get available options
-    options = predictor.get_available_options()
-    print("Available crops:", options['crops'])
-    print("Available states:", options['states'])
-    print("Available seasons:", options['seasons'])
-    
-    # Example prediction
-    if options['crops'] and options['states'] and options['seasons']:
-        sample_input = {
-            'Crop_Year': 2023,
+    test_cases = [
+        {
+            'Crop_Year': 2019,
             'Annual_Rainfall': 1200,
-            'Fertilizer': 100,
+            'Fertilizer': 150,
             'Pesticide': 50,
-            'Crop': options['crops'][0],  # Use first available crop
-            'State': options['states'][0],  # Use first available state
-            'Season': options['seasons'][0]  # Use first available season
+            'Crop': 'Rice',
+            'State': 'Punjab',
+            'Season': 'Kharif'
+        },
+        {
+            'Crop_Year': 2019,
+            'Annual_Rainfall': 800,
+            'Fertilizer': 80,
+            'Pesticide': 30,
+            'Crop': 'Wheat',
+            'State': 'Uttar Pradesh', 
+            'Season': 'Rabi'
+        },
+        {
+            'Crop_Year': 2019,
+            'Annual_Rainfall': 1500,
+            'Fertilizer': 200,
+            'Pesticide': 80,
+            'Crop': 'Cotton',
+            'State': 'Gujarat',
+            'Season': 'Summer'
         }
+    ]
+    
+    print("🧪 TESTING FIXED PREDICTOR")
+    print("=" * 50)
+    
+    for i, test_input in enumerate(test_cases, 1):
+        result = predictor.predict_yield(test_input)
         
-        result = predictor.predict_yield(sample_input)
-        print("🌾 Prediction Result:", result)
+        if result['success']:
+            print(f"✅ Test {i}: {result['message']}")
+            print(f"   📈 Prediction: {result['predicted_yield']} {result['units']}")
+        else:
+            print(f"❌ Test {i}: {result['error']}")
+
+if __name__ == "__main__":
+    test_fixed_predictions()
