@@ -9,8 +9,12 @@ This project proposes a Climate Smart Crop Yield Forecasting System that leverag
 The system acts as a decision-support tool for farmers, agricultural officers, and policymakers to improve planning, reduce risk, and promote sustainable agriculture.
 
 ## 🎯 Objectives
-Predict crop yield accurately using machine learning models
-Analyze the impact of climate and soil parameters on crop productivity
-Reduce dependency on manual and subjective yield estimation
-Support climate-smart agricultural planning
-Provide a scalable and user-friendly predictive system
+-Predict crop yield accurately using machine learning models
+
+-Analyze the impact of climate and soil parameters on crop productivity
+
+-Reduce dependency on manual and subjective yield estimation
+
+-Support climate-smart agricultural planning
+
+-Provide a scalable and user-friendly predictive system
