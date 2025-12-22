@@ -1,2 +1,1 @@
-# SemesterProject_3
-Title: Smart crop yield prediction using ML
+# 🌱 Climate Smart Crop Yield Forecasting Using Machine Learning
